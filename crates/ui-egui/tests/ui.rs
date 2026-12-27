@@ -281,6 +281,13 @@ fn harness_full(
         fn discord_url(&self) -> &'static str {
             self.1.unwrap_or(artcraft_launcher_core::catalog::DISCORD_URL)
         }
+        // As the desktop shell draws it, but this crate has no publik module.
+        fn report_button(&mut self, ui: &mut egui::Ui) {
+            ui.add_space(8.0);
+            let (_, button) = ui.allocate_exact_size(egui::vec2(32.0, 32.0), egui::Sense::click());
+            button.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, "Report a Bug"));
+            ui.add_space(8.0);
+        }
     }
     // Integration tests compile without cfg!(test), so system_lang() picks up the
     // developer's locale. Force English so labels match the assertions.
@@ -3641,13 +3648,15 @@ fn saved_filters_are_migrated_on_ui_construction() {
 /// the brand text, that a custom title bar's buttons are there and inside, and snapshots the
 /// three widths that matter visually.
 fn assert_header_at_width(h: &mut Harness<'_, Option<LauncherUi>>, bar: artcraft_launcher_ui_egui::TitleBar, theme: egui::Theme, width: f32) {
-    for label in ["Show apps as cards", "Show apps as a table", "Settings", "Check for updates"] {
+    for label in ["Show apps as cards", "Show apps as a table", "Settings", "Report a Bug", "Check for updates"] {
         let rect = h.get_by_label(label).rect();
         assert!(rect.left() >= 0.0 && rect.right() <= width, "{bar:?} {width}: {label} {rect:?}");
         if let Some(text) = h.query_by_label("Craft App Suite") {
             assert!(!rect.intersects(text.rect()), "{bar:?} {width}: Craft App Suite overlaps {label} {rect:?}");
         }
     }
+    let (bug, settings) = (h.get_by_label("Report a Bug").rect(), h.get_by_label("Settings").rect());
+    assert!(bug.top() >= 0.0 && bug.bottom() <= 48.0 && bug.right() <= settings.left(), "{bar:?} {width}: {bug:?}, {settings:?}");
     if bar == artcraft_launcher_ui_egui::TitleBar::Custom {
         for label in ["Minimize", "Maximize", "Close"] {
             let rect = h.get_by_label(label).rect();

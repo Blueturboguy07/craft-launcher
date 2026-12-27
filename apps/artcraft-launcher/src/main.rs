@@ -581,6 +581,12 @@ impl Host for DesktopHost {
     fn quit(&mut self) {
         self.quit = true;
     }
+
+    fn report_button(&mut self, ui: &mut egui::Ui) {
+        ui.add_space(8.0);
+        craft_publik::report::button(ui, 32.0);
+        ui.add_space(8.0);
+    }
 }
 
 /// Everything that outlives a window: the UI state and its backend, the tray icon, and the work
@@ -696,6 +702,11 @@ impl Launcher {
                 tray::TrayAction::Toggle => requests.push(Request::Toggle),
                 tray::TrayAction::Show => requests.push(Request::Show),
                 tray::TrayAction::Check => self.ui.check_now(),
+                // The page is in the window, which can be away in the tray.
+                tray::TrayAction::Report => {
+                    requests.push(Request::Show);
+                    craft_publik::report::open();
+                }
                 // Straight to the browser: works while the window is hidden in the tray.
                 tray::TrayAction::Open(url) => {
                     if url == artcraft_launcher_core::catalog::DISCORD_APP_URL {
@@ -826,6 +837,8 @@ impl<'a> Shell<'a> {
     /// Puts the window away in the tray: hidden where it can hide, closed where it can't. On macOS
     /// the whole app hides, so its Dock icon brings the window back (`hiding`).
     fn put_away(&mut self, ctx: &egui::Context) {
+        // An open report page brings the window back (`logic`). Its text stays.
+        craft_publik::report::close();
         if self.window_hides {
             self.visible = false;
             #[cfg(target_os = "macos")]
@@ -847,7 +860,8 @@ impl<'a> Shell<'a> {
 
 impl eframe::App for Shell<'_> {
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
-        let requests = self.launcher.tick(ctx);
+        // While the page "Report a Bug" covers the launcher, keys, clicks and dropped files are not for the launcher.
+        let requests = craft_publik::report::behind(ctx, || self.launcher.tick(ctx));
         #[cfg(target_os = "macos")]
         if self.applied_follow != Some(self.launcher.ui.settings.show_on_current_desktop) {
             let on = self.launcher.ui.settings.show_on_current_desktop;
@@ -860,6 +874,10 @@ impl eframe::App for Shell<'_> {
                 Request::Toggle | Request::Show => self.show(ctx),
                 Request::Quit => self.quit(ctx),
             }
+        }
+        // The Dock's "Report a Bug" can come while the window is away in the tray.
+        if craft_publik::report::is_open() && !self.visible {
+            self.show(ctx);
         }
         // The close button puts the window away in the tray unless the user chose to quit. That is
         // the window manager's button or the header's own (no decorations), which asks to close
@@ -888,6 +906,11 @@ impl eframe::App for Shell<'_> {
             return;
         }
         self.launcher.ui.ui(ui, &mut self.launcher.host);
+        // For the lines "Also sent" of a bug report.
+        craft_publik::report::page(self.launcher.ui.page());
+        if let Some(error) = self.launcher.ui.last_error() {
+            craft_publik::report::message(error);
+        }
         ui.ctx().output_mut(|o| {
             o.commands.retain(|cmd| {
                 // The Discord deep link goes to the system opener, falling back to the web invite;

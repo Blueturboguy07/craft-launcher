@@ -74,6 +74,8 @@ pub trait Host {
     }
     /// Quit the launcher for real (not just hide to the tray).
     fn quit(&mut self) {}
+    /// Draws publik's round "Report a Bug" button in the header, left of Settings. The web build has none.
+    fn report_button(&mut self, _ui: &mut egui::Ui) {}
 }
 
 pub(crate) struct Toast {
@@ -338,6 +340,20 @@ impl LauncherUi {
     /// would cut it short.
     pub fn busy(&self) -> bool {
         self.launcher_job.is_some() || self.entries.iter().any(|e| e.job.is_some())
+    }
+
+    /// What the window shows, for a bug report: fixed words, never the name of an app.
+    pub fn page(&self) -> &'static str {
+        match &self.dialog {
+            Some(dialog) => dialog.key().0,
+            None if self.detail.is_some() => "details",
+            None => "apps",
+        }
+    }
+
+    /// The last error message on the screen, for a bug report.
+    pub fn last_error(&self) -> Option<&str> {
+        self.toasts.iter().rev().find(|t| t.error).map(|t| t.text.as_str())
     }
 
     /// Looks for updates now (the tray's "Check for Updates").
@@ -848,7 +864,7 @@ impl LauncherUi {
             .frame(egui::Frame::new().fill(tokens.bg))
             .exact_size(crate::views::HEADER_H)
             .resizable(false)
-            .show(ui, |ui| self.header(ui, host.title_bar()));
+            .show(ui, |ui| self.header(ui, &mut *host));
         egui::Panel::bottom("footer")
             .frame(egui::Frame::new().fill(tokens.bg).inner_margin(egui::Margin::symmetric(20, 0)))
             .exact_size(crate::views::FOOTER_H)
