@@ -38,7 +38,7 @@ craft-ui = { version = "=0.1.0", git = "https://github.com/storytold/craft-libs"
 # The publik module (publikhq.com/sdk/publik.rs.md), shared by the Craft apps: Sign in with publik
 # (the gate, drawn with egui), usage counting, provisioning and the credential file. Branch
 # signin-gate, pinned by commit. One place for every app of the suite.
-craft-publik = { git = "https://github.com/Blueturboguy07/craft-publik", rev = "b600ddcf961613a18edc4d4d40cbea2e25799919", features = ["egui"] }
+craft-publik = { git = "https://github.com/Blueturboguy07/craft-publik", rev = "2c384fdeec69c63ce2b03cde0459a831f09b7920", features = ["egui"] }
 
 [profile.dev.package."*"]
 opt-level = 2
