@@ -2,7 +2,7 @@
 //! (publikhq.com/skills/setup.md, the module at publikhq.com/sdk/publik.rs.md, shared with the
 //! other Craft apps as the `craft-publik` crate).
 //!
-//! `Launcher::new` creates `craft_publik::ui::Gate::new(app_info())`, which runs
+//! `main` (on macOS `Launcher::open`) creates `craft_publik::ui::Gate::new(app_info())`, which runs
 //! `craft_publik::gate::ensure_signed_in` on a worker thread, and `Shell::ui` draws it before
 //! anything of the launcher: Sign in with publik (`POST /api/v1/installs` mints this computer's
 //! key; `GET /api/v1/wallet` says when the person signed in). The launcher calls no model, so the

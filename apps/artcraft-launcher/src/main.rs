@@ -125,8 +125,9 @@ fn main() -> ExitCode {
 
     let backend_waker = waker.clone();
     let settings_path = settings_file::path(APP_ID);
-    // Sign in with publik: provisioning starts now, on a worker thread; `Shell::ui` draws the gate.
-    let gate = craft_publik::ui::Gate::new(publik::app_info());
+    // Sign in with publik: provisioning starts now, on a worker thread; `Shell::ui` draws the gate. On macOS the gate also
+    // puts "Report a Bug" in the Dock menu, which needs the app delegate of the event loop: `Launcher::open` starts it there.
+    let gate = (!cfg!(target_os = "macos")).then(|| craft_publik::ui::Gate::new(publik::app_info()));
     let mut launcher = Launcher::new(Box::new(NativeBackend::new(move || backend_waker.wake())), starts, settings_path.clone(), gate);
     #[cfg(target_os = "linux")]
     {
@@ -594,8 +595,9 @@ impl Host for DesktopHost {
 struct Launcher {
     #[cfg(target_os = "linux")]
     system_theme: system_theme::Monitor,
-    /// Sign in with publik: drawn by every window before the launcher's own UI until it passed.
-    gate: craft_publik::ui::Gate,
+    /// Sign in with publik: drawn by every window before the launcher's own UI until it passed. The first window makes it
+    /// when it is not there yet.
+    gate: Option<craft_publik::ui::Gate>,
     ui: LauncherUi,
     tray: Option<tray::Tray>,
     host: DesktopHost,
@@ -620,7 +622,7 @@ impl Launcher {
         backend: Box<dyn Backend>,
         starts: Receiver<single_instance::Request>,
         settings_path: Option<PathBuf>,
-        gate: craft_publik::ui::Gate,
+        gate: Option<craft_publik::ui::Gate>,
     ) -> Self {
         let windowless = egui::Context::default();
         let (asked, run_again) = channel();
@@ -671,6 +673,7 @@ impl Launcher {
     /// one brings the saved settings and the tray icon.
     fn open(&mut self, cc: &eframe::CreationContext<'_>, waker: &Arc<Waker>) {
         waker.set_window(Some(cc.egui_ctx.clone()));
+        self.gate.get_or_insert_with(|| craft_publik::ui::Gate::new(publik::app_info()));
         if !self.started {
             self.start(cc.storage.and_then(|s| eframe::get_value(s, SETTINGS_KEY)), waker);
         }
@@ -902,7 +905,7 @@ impl eframe::App for Shell<'_> {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         // Sign in with publik first: the launcher's own UI waits until the gate passed. The work
         // in `logic` (update checks, the tray) goes on meanwhile.
-        if !self.launcher.gate.ui(ui) {
+        if !self.launcher.gate.as_mut().is_some_and(|gate| gate.ui(ui)) {
             return;
         }
         self.launcher.ui.ui(ui, &mut self.launcher.host);
@@ -1006,8 +1009,8 @@ mod tests {
     }
 
     /// A gate that has passed: these tests look at the launcher behind it.
-    fn gate() -> craft_publik::ui::Gate {
-        craft_publik::ui::Gate::for_test(publik::app_info())
+    fn gate() -> Option<craft_publik::ui::Gate> {
+        Some(craft_publik::ui::Gate::for_test(publik::app_info()))
     }
 
     #[test]
