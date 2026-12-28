@@ -1,4 +1,4 @@
-//! The tray (menu bar) icon: show the window, check for updates, quit.
+//! The tray (menu bar) icon: show the window, check for updates, report a bug, quit.
 
 use artcraft_launcher_ui_egui::i18n;
 
@@ -11,6 +11,7 @@ pub enum TrayAction {
     Toggle,
     Show,
     Check,
+    Report,
     Open(&'static str),
     Quit,
 }
@@ -56,13 +57,14 @@ impl Tray {
         let show = MenuItem::new(i18n::t("Show ArtCraft Launcher"), true, None);
         let check = MenuItem::new(i18n::t("Check for Updates"), true, None);
         use artcraft_launcher_core::catalog::{GITHUB_URL, WEBSITE_URL};
+        let report = MenuItem::new(i18n::t("Report a Bug"), true, None);
         let website = MenuItem::new(i18n::t("Visit publikhq.com"), true, None);
         let github = MenuItem::new(i18n::t("ArtCraft on GitHub"), true, None);
         let discord = MenuItem::new(i18n::t("Join the ArtCraft Discord"), true, None);
         let quit = MenuItem::new(i18n::t("Quit ArtCraft Launcher"), true, None);
         let menu = Menu::new();
-        menu.append_items(&[&show, &check, &PredefinedMenuItem::separator(), &website, &github, &discord, &PredefinedMenuItem::separator(), &quit])
-            .map_err(|e| e.to_string())?;
+        let (line, line2) = (PredefinedMenuItem::separator(), PredefinedMenuItem::separator());
+        menu.append_items(&[&show, &check, &line, &report, &website, &github, &discord, &line2, &quit]).map_err(|e| e.to_string())?;
         let links = [(website.id().clone(), WEBSITE_URL), (github.id().clone(), GITHUB_URL)];
         let discord_id = discord.id().clone();
         let image = load_icon()?;
@@ -78,7 +80,7 @@ impl Tray {
         {
             let tx = tx.clone();
             let wake = wake.clone();
-            let ids = (show_id.clone(), check_id.clone(), quit_id.clone(), discord_id);
+            let ids = (show_id.clone(), check_id.clone(), quit_id.clone(), discord_id, report.id().clone());
             MenuEvent::set_event_handler(Some(move |e: MenuEvent| {
                 let action = if e.id == ids.0 {
                     TrayAction::Show
@@ -88,6 +90,8 @@ impl Tray {
                     TrayAction::Quit
                 } else if e.id == ids.3 {
                     TrayAction::Open(artcraft_launcher_native::process::discord_url())
+                } else if e.id == ids.4 {
+                    TrayAction::Report
                 } else if let Some((_, url)) = links.iter().find(|(id, _)| *id == e.id) {
                     TrayAction::Open(url)
                 } else {
@@ -109,6 +113,7 @@ impl Tray {
         let labels = vec![
             (show, "Show ArtCraft Launcher"),
             (check, "Check for Updates"),
+            (report, "Report a Bug"),
             (website, "Visit publikhq.com"),
             (github, "ArtCraft on GitHub"),
             (discord, "Join the ArtCraft Discord"),

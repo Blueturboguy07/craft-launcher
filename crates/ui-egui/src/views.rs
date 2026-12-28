@@ -9,7 +9,7 @@ use artcraft_launcher_core::status::AppStatus;
 use artcraft_launcher_core::time;
 use egui::{Color32, CornerRadius, FontId, Rect, RichText, Sense, Stroke, Ui, vec2};
 
-use crate::app::{Dialog, LauncherUi, TitleBar};
+use crate::app::{Dialog, Host, LauncherUi, TitleBar};
 use crate::i18n::{current, fmt, t, tn, tr_ctx};
 use crate::model::{self, AppEntry};
 use crate::settings::{Filter, SortKey, ViewMode};
@@ -167,7 +167,8 @@ const TRAFFIC_LIGHTS_W: f32 = 72.0;
 
 impl LauncherUi {
     /// The header bar; with a custom or macOS title bar it is also the window's title bar.
-    pub(crate) fn header(&mut self, ui: &mut Ui, bar: TitleBar) {
+    pub(crate) fn header(&mut self, ui: &mut Ui, host: &mut dyn Host) {
+        let bar = host.title_bar();
         let t = Tokens::get(ui.ctx());
         let h = HEADER_H;
         if bar != TitleBar::Native {
@@ -189,6 +190,7 @@ impl LauncherUi {
                 if widgets::nav_icon(ui, widgets::Glyph::Settings, tl!("Settings"), h, false).clicked() {
                     self.dialog = Some(Dialog::Settings);
                 }
+                host.report_button(ui);
                 // The controls reserve their actual widths before the secondary text gets space.
                 ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
                     if ui.available_width() >= 17.0 + widgets::hud_galley(ui, tl!("Craft App Suite"), t.muted).size().x {
